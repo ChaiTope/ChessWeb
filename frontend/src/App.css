@@ -14,6 +14,16 @@ select {
   font: inherit;
 }
 
+.visually-hidden {
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
 .app-shell {
   min-height: 100vh;
   padding: 24px;
@@ -151,6 +161,27 @@ select {
   margin: 0 0 10px;
 }
 
+.opening-info {
+  background: #f8faf9;
+  border: 1px solid #dfe8e4;
+  border-radius: 8px;
+  display: grid;
+  gap: 4px;
+  padding: 11px 12px;
+}
+
+.opening-info span {
+  color: #6a7a75;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.opening-info strong {
+  color: #17211f;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
 .panel-heading {
   align-items: center;
   display: flex;
@@ -256,6 +287,62 @@ select {
   justify-content: space-between;
   min-height: 36px;
   padding: 8px 10px;
+}
+
+.evaluation-history {
+  border-top: 1px solid #e2e9e6;
+  margin-top: 16px;
+  padding-top: 16px;
+}
+
+.evaluation-history-heading {
+  align-items: baseline;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.evaluation-history-heading h3 {
+  margin: 0;
+}
+
+.evaluation-history-heading span,
+.evaluation-caption {
+  color: #6a7a75;
+  font-size: 12px;
+}
+
+.evaluation-chart {
+  height: 170px;
+  margin-top: 8px;
+  width: 100%;
+}
+
+.evaluation-tooltip {
+  background: #ffffff;
+  border: 1px solid #cbd6d1;
+  border-radius: 6px;
+  display: grid;
+  gap: 2px;
+  padding: 7px 9px;
+}
+
+.evaluation-tooltip span,
+.evaluation-tooltip small {
+  color: #6a7a75;
+  font-size: 11px;
+}
+
+.evaluation-tooltip strong {
+  font-size: 13px;
+}
+
+.evaluation-empty {
+  margin: 12px 0;
+}
+
+.evaluation-caption {
+  margin: 6px 0 0;
 }
 
 .history-list {

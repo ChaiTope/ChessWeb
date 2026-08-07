@@ -5,6 +5,12 @@ import Board from './Board';
 import StatusMessage from './StatusMessage';
 import History from './History';
 import AnalysisPanel from './AnalysisPanel';
+import OpeningInfo from './OpeningInfo';
+import { identifyOpening } from './utils/openingDetector';
+import {
+  trimEvaluationHistory,
+  upsertEvaluationHistory,
+} from './utils/engineEvaluation';
 
 const BOARD_MAX_WIDTH = 440;
 const ELO_OPTIONS = [1320, 1600, 1800, 2000, 2200, 2400, 2600, 2800, 3000, 3190];
@@ -31,6 +37,8 @@ export default function App() {
   const game = useRef(new Chess());
   const [fen, setFen]         = useState(game.current.fen());
   const [history, setHistory] = useState([]);
+  const [opening, setOpening] = useState(null);
+  const [evaluationHistory, setEvaluationHistory] = useState([]);
   const [status, setStatus]   = useState('');
   const [engine, setEngine]   = useState(null);
   const [selectedSquare, setSelectedSquare] = useState(null);
@@ -66,10 +74,17 @@ export default function App() {
   }, [clearSelection]);
 
   const syncGameState = useCallback(() => {
+    const verboseHistory = game.current.history({ verbose: true });
     setFen(game.current.fen());
-    setHistory(game.current.history());
+    setHistory(verboseHistory.map(move => move.san));
+    setOpening(identifyOpening(verboseHistory));
+    setEvaluationHistory(current => trimEvaluationHistory(current, verboseHistory.length));
     setStatus(getGameStatus(game.current));
     setBestMove(null);
+  }, []);
+
+  const recordEvaluation = useCallback((evaluation) => {
+    setEvaluationHistory(current => upsertEvaluationHistory(current, evaluation));
   }, []);
 
   const makeMove = useCallback((sourceSquare, targetSquare) => {
@@ -165,6 +180,7 @@ export default function App() {
     game.current.reset();
     clearSelection();
     syncGameState();
+    setEvaluationHistory([]);
   }, [clearSelection, syncGameState]);
 
   const squareStyles = useMemo(() => {
@@ -262,8 +278,12 @@ export default function App() {
             fen={fen}
             depth={depth}
             turnLabel={turnLabel}
+            ply={history.length}
+            evaluationHistory={evaluationHistory}
             onBestMoveChange={setBestMove}
+            onEvaluationChange={recordEvaluation}
           />
+          <OpeningInfo opening={opening} />
           <History history={history} />
         </aside>
       </section>

@@ -9,6 +9,8 @@ This project is not a complete online chess service. The current implementation 
 - showing move history and basic game status
 - running Stockfish in the frontend through a Web Worker
 - displaying engine suggestions, a best-move arrow, and a compact evaluation bar
+- tracking a per-move evaluation history normalized to White's perspective
+- identifying the current ECO opening in real time from the complete move history
 
 The backend FastAPI code is kept as an experimental Stockfish `bestmove` API prototype. It is not currently connected to the frontend.
 
@@ -28,8 +30,11 @@ The backend FastAPI code is kept as an experimental Stockfish `bestmove` API pro
 - Engine suggestion display with MultiPV-style output
 - Best move arrow overlay on the board
 - Evaluation bar showing white/black advantage
+- Evaluation history graph with one deepest result per ply
 - Depth and target Elo controls for engine analysis
 - Responsive analysis-board layout
+- Real-time ECO code and opening name display with Undo/reset synchronization
+- Frontend-only opening lookup using a compact local CC0 dataset
 - Experimental FastAPI backend endpoint for Stockfish best move lookup
 
 ## Tech Stack
@@ -40,6 +45,7 @@ The backend FastAPI code is kept as an experimental Stockfish `bestmove` API pro
 - JavaScript
 - chess.js
 - react-chessboard
+- Recharts
 - Stockfish.js / Stockfish Web Worker
 
 ### Backend Experimental
@@ -53,24 +59,36 @@ The backend FastAPI code is kept as an experimental Stockfish `bestmove` API pro
 
 ```text
 ChessWeb/
-├─ backend/
-│  ├─ main.py              # Experimental FastAPI bestmove API
-│  └─ requirements.txt     # Backend dependencies
-├─ frontend/
-│  ├─ public/
-│  │  ├─ index.html
-│  │  └─ stockfish.js      # Stockfish worker file used by the frontend
-│  ├─ src/
-│  │  ├─ App.js            # Main game state, move handling, engine setup
-│  │  ├─ AnalysisPanel.js  # Stockfish output parsing, suggestions, evaluation bar
-│  │  ├─ App.css           # Frontend layout and board/analysis styling
-│  │  ├─ Board.js          # Chessboard rendering
-│  │  ├─ History.js        # Move history display
-│  │  ├─ StatusMessage.js  # Game status display
-│  │  └─ index.js
-│  ├─ package.json
-│  └─ package-lock.json
-└─ README.md
+|-- backend/
+|   |-- main.py                         # Experimental FastAPI bestmove API
+|   `-- requirements.txt                # Backend dependencies
+|-- frontend/
+|   |-- public/
+|   |   |-- index.html
+|   |   `-- stockfish.js                # Browser Stockfish worker
+|   |-- scripts/
+|   |   `-- generate-openings-data.js   # ECO JSON generator
+|   |-- src/
+|   |   |-- data/
+|   |   |   |-- ecoOpenings.json        # Compact local ECO index
+|   |   |   `-- README.md                # ECO source and license details
+|   |   |-- utils/
+|   |   |   |-- engineEvaluation.js      # White-perspective normalization
+|   |   |   |-- engineEvaluation.test.js
+|   |   |   |-- openingDetector.js       # Longest-prefix opening lookup
+|   |   |   `-- openingDetector.test.js
+|   |   |-- App.js                       # Game and history coordination
+|   |   |-- AnalysisPanel.js             # Stockfish parsing and suggestions
+|   |   |-- EvaluationGraph.js           # Per-ply evaluation history
+|   |   |-- OpeningInfo.js                # Current ECO opening card
+|   |   |-- App.css                       # Application styling
+|   |   |-- Board.js                      # Chessboard rendering
+|   |   |-- History.js                    # Move history display
+|   |   |-- StatusMessage.js              # Game status display
+|   |   `-- index.js
+|   |-- package.json
+|   `-- package-lock.json
+`-- README.md
 ```
 
 ## Running the Project
@@ -96,6 +114,12 @@ On Windows PowerShell, if script execution policy blocks `npm`, use `npm.cmd`:
 ```bash
 npm.cmd install
 npm.cmd start
+```
+
+Run the focused unit tests:
+
+```bash
+npm test -- --watchAll=false
 ```
 
 ### Backend Experimental
@@ -139,9 +163,22 @@ If Stockfish is installed elsewhere, update the path in `backend/main.py` before
 - The frontend creates a Stockfish Web Worker from `frontend/public/stockfish.js`.
 - The analysis panel requests engine analysis for the current FEN and selected depth.
 - The analysis panel displays up to three suggested moves, the current best move, depth, turn, and evaluation.
+- Stockfish centipawn and mate scores are normalized when parsed so positive values always favor White, regardless of whose turn it is.
+- The evaluation graph stores the deepest normalized result for each ply without smoothing or alternating side-to-move signs.
 - The best move is shown on the board with an arrow overlay.
 - The evaluation bar maps centipawn scores to a clamped white/black advantage display.
 - The board can be flipped, and highlights plus engine arrows follow the current board orientation.
+- The opening card compares the complete UCI move sequence with the bundled ECO data after every move.
+- The longest matching line is shown, and the last confirmed opening remains visible after play leaves the data line.
+- Undo and New Game recalculate or clear the opening alongside the existing board and history state.
+
+## ECO Opening Data
+
+The frontend bundles a compact JSON index generated from the CC0-licensed
+[Lichess chess-openings dataset](https://github.com/lichess-org/chess-openings)
+at commit `4b8622759e7ae6f93f011cc6c83a3823401ab45e`. Only UCI move sequences, ECO
+codes, and English names are included. See `frontend/src/data/README.md` for
+regeneration details.
 
 ## Known Issues
 
@@ -150,13 +187,11 @@ If Stockfish is installed elsewhere, update the path in `backend/main.py` before
 - Mate score display is basic and may need more detailed handling for polished analysis output.
 - The backend Stockfish API is experimental and is not connected to the frontend.
 - Running the backend requires configuring the local Stockfish executable path.
-- There are no test files yet.
 
 ## Planned Improvements
 
 - Add a promotion selection UI.
 - Refine mate score handling and display.
-- Remove unused dependencies if the evaluation graph remains replaced by the evaluation bar.
 - Decide whether to connect, refactor, or remove the experimental backend API.
 - Move backend Stockfish path configuration to an environment variable or config file.
 - Add focused tests for move handling, undo behavior, highlighting, and analysis output parsing.

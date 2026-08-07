@@ -1,16 +1,15 @@
 // src/AnalysisPanel.js
 import React, { useEffect, useState } from 'react';
 import { Chess } from 'chess.js';
+import EvaluationGraph from './EvaluationGraph';
+import {
+  formatEvaluation,
+  getSideToMove,
+  normalizeStockfishScore,
+} from './utils/engineEvaluation';
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
-}
-
-function formatEval(cp, mate) {
-  if (mate !== null) return `M${mate}`;
-  if (cp === null) return '—';
-  const pawns = cp / 100;
-  return `${pawns >= 0 ? '+' : ''}${pawns.toFixed(2)}`;
 }
 
 function getWhiteRatio(cp, mate) {
@@ -20,7 +19,16 @@ function getWhiteRatio(cp, mate) {
   return clamp(50 + normalized * 45, 5, 95);
 }
 
-export default function AnalysisPanel({ engine, fen, depth, turnLabel, onBestMoveChange }) {
+export default function AnalysisPanel({
+  engine,
+  fen,
+  depth,
+  turnLabel,
+  ply,
+  evaluationHistory,
+  onBestMoveChange,
+  onEvaluationChange,
+}) {
   const [suggestions, setSuggestions] = useState([null, null, null]);
   const [evaluation, setEvaluation] = useState({ cp: null, mate: null, depth: null });
   const [engineStatus, setEngineStatus] = useState('분석 준비 중');
@@ -76,7 +84,11 @@ export default function AnalysisPanel({ engine, fen, depth, turnLabel, onBestMov
         promotion: 'q',
       });
       const san = mobj?.san || uci;
-      const score = formatEval(cp, mate);
+      const normalizedScore = normalizeStockfishScore(
+        { cp, mate },
+        getSideToMove(fen),
+      );
+      const score = formatEvaluation(normalizedScore.cp, normalizedScore.mate);
 
       // 후보 수 저장
       setSuggestions(prev => {
@@ -87,7 +99,9 @@ export default function AnalysisPanel({ engine, fen, depth, turnLabel, onBestMov
       if (rank === 1) {
         onBestMoveChange({ from: uci.slice(0, 2), to: uci.slice(2, 4), san, uci });
         setEngineStatus(`Best: ${san}`);
-        setEvaluation({ cp, mate, depth: d });
+        const normalizedEvaluation = { ...normalizedScore, depth: d };
+        setEvaluation(normalizedEvaluation);
+        onEvaluationChange({ ...normalizedEvaluation, ply });
       }
     };
 
@@ -97,11 +111,11 @@ export default function AnalysisPanel({ engine, fen, depth, turnLabel, onBestMov
       engine.postMessage('stop');
       engine.removeEventListener('message', handler);
     };
-  }, [engine, fen, depth, onBestMoveChange]);
+  }, [engine, fen, depth, onBestMoveChange, onEvaluationChange, ply]);
 
   const whiteRatio = getWhiteRatio(evaluation.cp, evaluation.mate);
   const blackRatio = 100 - whiteRatio;
-  const evalText = formatEval(evaluation.cp, evaluation.mate);
+  const evalText = formatEvaluation(evaluation.cp, evaluation.mate);
 
   return (
     <div className="analysis-panel">
@@ -155,6 +169,8 @@ export default function AnalysisPanel({ engine, fen, depth, turnLabel, onBestMov
           )
         )}
       </ul>
+
+      <EvaluationGraph history={evaluationHistory} />
     </div>
   );
 }
