@@ -5,6 +5,7 @@ import Board from './Board';
 import StatusMessage from './StatusMessage';
 import History from './History';
 import AnalysisPanel from './AnalysisPanel';
+import ReviewMode from './ReviewMode';
 
 const BOARD_MAX_WIDTH = 440;
 const ELO_OPTIONS = [1320, 1600, 1800, 2000, 2200, 2400, 2600, 2800, 3000, 3190];
@@ -27,7 +28,7 @@ function getResponsiveBoardWidth() {
   return Math.max(300, Math.min(BOARD_MAX_WIDTH, window.innerWidth - 32));
 }
 
-export default function App() {
+function AnalysisWorkspace({ active, onOpenReview, orientation, setOrientation }) {
   const game = useRef(new Chess());
   const [fen, setFen]         = useState(game.current.fen());
   const [history, setHistory] = useState([]);
@@ -36,7 +37,6 @@ export default function App() {
   const [selectedSquare, setSelectedSquare] = useState(null);
   const [legalMoves, setLegalMoves] = useState([]);
   const [bestMove, setBestMove] = useState(null);
-  const [orientation, setOrientation] = useState('white');
   const [boardWidth, setBoardWidth] = useState(getResponsiveBoardWidth);
 
   // === 사용자 설정: 탐색 깊이 및 타깃 Elo ===
@@ -99,6 +99,7 @@ export default function App() {
 
   // ==== 엔진 초기화 =======================================
   useEffect(() => {
+    if (!active) return undefined;
     const workerPath = process.env.PUBLIC_URL + '/stockfish.js';
     fetch(workerPath)
       .then(res => {
@@ -111,8 +112,8 @@ export default function App() {
     eng.postMessage('setoption name UCI_LimitStrength value true');
     eng.postMessage('setoption name MultiPV value 3');
     setEngine(eng);
-    return () => eng.terminate();
-  }, []); // 마운트 시 1회
+    return () => { eng.terminate(); setEngine(null); };
+  }, [active]); // 마운트 시 1회
 
   useEffect(() => {
     const handleResize = () => setBoardWidth(getResponsiveBoardWidth());
@@ -205,6 +206,7 @@ export default function App() {
           <h1>체스 분석 보드</h1>
         </div>
         <div className="status-strip">
+          <button type="button" className="review-entry" onClick={onOpenReview}>내 경기 복기</button>
           <span>{turnLabel}</span>
           <span>{bestMove ? `Best: ${bestMove.san}` : '엔진 분석 중'}</span>
         </div>
@@ -269,4 +271,15 @@ export default function App() {
       </section>
     </main>
   );
+}
+
+export default function App() {
+  const [review, setReview] = useState(false);
+  const [orientation, setOrientation] = useState('white');
+  return <>
+    <div hidden={review}>
+      <AnalysisWorkspace active={!review} onOpenReview={() => setReview(true)} orientation={orientation} setOrientation={setOrientation} />
+    </div>
+    {review && <ReviewMode initialOrientation={orientation} onExit={() => setReview(false)} />}
+  </>;
 }

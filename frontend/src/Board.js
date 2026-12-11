@@ -2,6 +2,7 @@ import React from 'react';
 import { Chessboard } from 'react-chessboard';
 
 export default function Board({
+  boardId = 'chessboard',
   fen,
   width,
   orientation,
@@ -11,13 +12,16 @@ export default function Board({
   onSquareClick,
   onPieceClick,
   canDragPiece,
+  animationDurationInMs,
 }) {
   return (
     <div style={{ width, maxWidth: '100%' }}>
       <Chessboard
         options={{
+          id: boardId,
           position: fen,
           boardOrientation: orientation,
+          ...(animationDurationInMs === undefined ? {} : { animationDurationInMs }),
           squareStyles,
           arrows,
           arrowOptions: {
